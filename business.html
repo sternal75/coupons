@@ -45,6 +45,7 @@ label i{font-style:normal;font-weight:400;color:var(--mut)}fieldset{border:0;mar
 .ok{display:flex;gap:12px;align-items:flex-start;font-weight:600;cursor:pointer}.ok input{flex:none;width:26px;height:26px;min-height:0;margin:0;accent-color:var(--btn)}
 .trap{position:absolute;inset-inline-start:-9999px;height:1px;width:1px;overflow:hidden}
 .link{direction:ltr;text-align:left;font-size:calc(var(--u)*.875);background:var(--field);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere;margin:12px 0;user-select:all;-webkit-user-select:all}
+#codeBox{margin-top:10px}#codeRow{margin-top:12px}#codeRow label{display:block;font-weight:700;margin-bottom:5px}.codeIn{display:grid;grid-template-columns:1fr auto;gap:8px}#code{text-align:center;letter-spacing:.3em;font-weight:700}.good{margin:8px 0 0;color:var(--acc);font-weight:700}
 .acts{display:grid;gap:10px;margin-top:14px}.note{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600;white-space:pre-wrap}
 #sum:not(:empty){margin:0 0 12px;text-align:center}
 </style></head><body>
@@ -69,13 +70,16 @@ label i{font-style:normal;font-weight:400;color:var(--mut)}fieldset{border:0;mar
 </section>
 <section><h2>פרטים לבדיקה</h2><p class="mut">לא מוצגים באפליקציה. ייתכן שנתקשר כדי לוודא שהמבצע באמת של העסק.</p>
 <div class="f"><label for="name">שם</label><input id="name" maxlength="50" autocomplete="name"></div>
-<div class="f"><label for="phone">טלפון</label><input id="phone" type="tel" dir="ltr" maxlength="20" autocomplete="tel"></div>
+<div class="f"><label for="phone">טלפון נייד</label><input id="phone" type="tel" dir="ltr" maxlength="20" autocomplete="tel">
+<div id="codeBox" hidden><button type="button" class="b wide soft" id="askCode">שליחת קוד לטלפון</button>
+<div id="codeRow" hidden><label for="code">הקוד שהגיע ב-SMS</label><div class="codeIn"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"><button type="button" class="b" id="okCode">אישור</button></div></div>
+<p class="err" id="codeSays" role="alert"></p></div><p class="good" id="codeOk" role="status" hidden>✓ המספר אומת</p></div>
 <div class="f"><label for="mail">מייל <i>(לא חובה)</i></label><input id="mail" type="email" dir="ltr" maxlength="100" autocomplete="email"></div>
 <div class="trap" aria-hidden="true"><label for="web">לא למלא</label><input id="web" tabindex="-1" autocomplete="off"></div>
 </section>
 <section><h2>כך זה ייראה</h2><div id="look"></div></section>
 <section><div id="agreeBox"><label class="ok"><input type="checkbox" id="agree"><span>המבצע אמיתי, ומותר לי לפרסם אותו בשם העסק</span></label></div>
-<p class="mut" style="margin:14px 0">הפרטים משמשים רק לבדיקת המבצע ולפרסומו, ולא מועברים לאחרים. אין חובה למסור אותם, אבל בלעדיהם אי אפשר לפרסם. הם נמחקים 90 יום אחרי שהמבצע נגמר או הוסר. בקישור האישי אפשר לראות, לתקן ולהסיר אותם.</p>
+<p class="mut" style="margin:14px 0">הפרטים משמשים רק לבדיקת המבצע ולפרסומו, ולא מועברים לאחרים. המספר נמסר רק לשירות ששולח את ה-SMS עם קוד האימות. אין חובה למסור אותם, אבל בלעדיהם אי אפשר לפרסם. הם נמחקים 90 יום אחרי שהמבצע נגמר או הוסר. בקישור האישי אפשר לראות, לתקן ולהסיר אותם.</p>
 <p class="err" id="sum" role="alert"></p><button class="b wide" id="send">שליחה לבדיקה</button></section>
 </form></main>
 <script>
@@ -96,7 +100,7 @@ function look(o){
   const today=day();if(o.to)t.append(el("p","mut",(o.from&&o.from>today?`מ-${dmy(o.from)} עד `:"עד ")+dmy(o.to)));
   t.append(el("span","from","מבצע מהעסק"));box.append(t);return box}
 function day(n=0){const d=new Date;d.setDate(d.getDate()+n);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,"0")).join("-")}
-const WRONG={net:"אין תשובה מהשרת. כדאי לבדוק את החיבור ולנסות שוב",server:"משהו השתבש אצלנו. אפשר לנסות שוב בעוד כמה דקות",many:"נשלחו היום כמה מבצעים מהמקום הזה. אפשר להמשיך מחר",full:"יש כרגע הרבה מבצעים שמחכים לבדיקה. אפשר לנסות שוב מחר"};
+const WRONG={wait:"קוד כבר נשלח. אפשר לבקש קוד חדש בעוד דקה",codes:"נשלחו היום מספיק קודים. אפשר להמשיך מחר",sms:"לא הצלחנו לשלוח את הקוד. כדאי לבדוק את המספר ולנסות שוב",off:"אי אפשר לשלוח קוד כרגע. אפשר לנסות שוב מאוחר יותר",net:"אין תשובה מהשרת. כדאי לבדוק את החיבור ולנסות שוב",server:"משהו השתבש אצלנו. אפשר לנסות שוב בעוד כמה דקות",many:"נשלחו היום כמה מבצעים מהמקום הזה. אפשר להמשיך מחר",full:"יש כרגע הרבה מבצעים שמחכים לבדיקה. אפשר לנסות שוב מחר"};
 
 const KINDS={"אוכל":"מסעדה, בית קפה, אוכל","סופר":"סופר ומכולת","אופנה":"בגדים ואופנה","נעליים":"נעליים","ילדים":"ילדים ותינוקות","בית":"בית, ריהוט, מטבח","חשמל":"חשמל ואלקטרוניקה","טיפוח":"טיפוח וקוסמטיקה","אופטיקה":"אופטיקה","תכשיטים":"תכשיטים ושעונים","ספורט":"ספורט וטיולים","ספרים":"ספרים, משחקים, יצירה","מתנות":"מתנות ופרחים","חיות מחמד":"חיות מחמד","שונות":"אחר"};
 const F=["shop","kind","title","value","price","percent","gift","from","to","terms","site","name","phone","mail"],form=$("form"),keep={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},drop(k){try{localStorage.removeItem(k)}catch{}}};
@@ -113,7 +117,19 @@ function read(){const o={places:[...$("rows").children].map(r=>Object.fromEntrie
   if(o.how==="price"){o.value=num("value");o.price=num("price")}if(o.how==="percent")o.percent=num("percent");if(o.how==="gift")o.gift=$("gift").value.trim();
   if(o.site&&!/^https?:/i.test(o.site))o.site="https://"+o.site;return o}
 function fill(o){for(const k of F)$(k).value=o[k]??"";for(const r of form.querySelectorAll("[name=how]"))r.checked=r.value===o.how;$("rows").replaceChildren();for(const p of o.places?.length?o.places:[{}])place(p);show()}
-function show(){for(const d of form.querySelectorAll("[data-how]"))d.hidden=d.dataset.how!==how();$("look").replaceChildren(look(read()))}
+function show(){for(const d of form.querySelectorAll("[data-how]"))d.hidden=d.dataset.how!==how();$("look").replaceChildren(look(read()));phoneView()}
+// אימות הטלפון בקוד ב-SMS. need: השרת דורש. proof: האישור שהשרת נתן למספר הזה, תקף ליממה
+let need=false,ticks=0;const mobile=t=>{const p=(t||"").replace(/[^\d+]/g,"").replace(/^(\+|00)972/,"0");return /^05\d{8}$/.test(p)?p:""};
+const proofs=()=>{try{const x=JSON.parse(keep.get("biz-proof"));return x&&+x.proof.split(".")[0]*1000>Date.now()?x:null}catch{return null}};let proof=proofs();
+const known=()=>{const p=mobile($("phone").value);return !!p&&(proof?.phone===p||!!now?.draft.ok&&now.draft.phone===p)};
+function phoneView(){const ok=known(),p=mobile($("phone").value);$("codeBox").hidden=!need||ok||!p;$("codeOk").hidden=!need||!ok;if(ok||$("codeRow").dataset.p!==p){$("codeRow").hidden=true;$("codeSays").textContent=""}}
+const codeSays=t=>{$("codeSays").textContent=t||""};
+function rest(){clearInterval(ticks);let n=60;const b=$("askCode"),say=()=>{b.disabled=n>0;b.textContent=n>0?`קוד חדש בעוד ${n} שניות`:"שליחת קוד חדש";if(n--<=0)clearInterval(ticks)};say();ticks=setInterval(say,1000)}
+$("askCode").onclick=async()=>{const p=mobile($("phone").value),b=$("askCode");codeSays();$("err-phone")?.remove();b.disabled=true;b.textContent="שולח…";const r=await call({do:"code",phone:p});
+  if(r.ok||r.error==="wait"){$("codeRow").dataset.p=p;$("codeRow").hidden=false;rest();$("code").value="";$("code").focus();if(!r.ok)codeSays(WRONG.wait)}else{b.disabled=false;b.textContent="שליחת קוד לטלפון";codeSays(r.says||WRONG[r.error]||WRONG.server)}};
+$("okCode").onclick=async()=>{const p=mobile($("phone").value),c=$("code").value.replace(/\D/g,""),b=$("okCode");if(c.length!==6)return codeSays("הקוד הוא 6 ספרות");if(b.disabled)return;codeSays();b.disabled=true;const r=await call({do:"verify",phone:p,code:c});b.disabled=false;
+  if(r.ok){proof={phone:p,proof:r.proof};keep.set("biz-proof",JSON.stringify(proof));$("err-phone")?.remove();$("phone").removeAttribute("aria-invalid");phoneView()}else codeSays(r.says||WRONG[r.error]||WRONG.server)};
+$("code").oninput=e=>{e.stopPropagation();if($("code").value.replace(/\D/g,"").length===6)$("okCode").click()};$("code").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("okCode").click()}};
 /** The same checks as in the server, to say at once what is missing: [field, words] */
 function check(o){const l=[],add=(k,t)=>l.push([k,t]),old=now&&(now.live||now.draft);
   if(o.shop.length<2)add("shop","חסר שם העסק");if(!o.kind)add("kind","צריך לבחור סוג עסק");
@@ -125,17 +141,17 @@ function check(o){const l=[],add=(k,t)=>l.push([k,t]),old=now&&(now.live||now.dr
   if(o.how==="gift"&&o.gift.length<2)add("gift","חסר, למשל 1+1");
   const t=day();if(!o.from)add("from","חסר תאריך");if(!o.to)add("to","חסר תאריך סיום");else if(o.to<t)add("to","התאריך כבר עבר");else if(o.from&&o.from>o.to)add("to","צריך להיות אחרי ההתחלה");else if(o.from&&(new Date(o.to)-new Date(o.from>t?o.from:t))/864e5>92)add("to","עד 3 חודשים. אחר כך אפשר להאריך");
   if(o.site&&!/^https?:\/\/[^\s<>"']+\.[^\s<>"']+$/i.test(o.site))add("site","הקישור לא נראה תקין");
-  if(o.name.length<2)add("name","חסר שם");const p=o.phone.replace(/[^\d+]/g,"").replace(/^(\+|00)972/,"0");if(!/^(0\d{8,9}|1[78]00\d{6})$/.test(p))add("phone",p?"המספר לא נראה תקין":"חסר טלפון");
+  if(o.name.length<2)add("name","חסר שם");if(!mobile(o.phone))add("phone",o.phone?"צריך מספר נייד, שמתחיל ב-05":"חסר טלפון");else if(need&&!known())add("phone","צריך לאמת את המספר בקוד");
   if(o.mail&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(o.mail))add("mail","הכתובת לא נראית תקינה");
   if(!$("agree").checked)add("agree","צריך לסמן כדי לשלוח");return l}
-function clear(){for(const e of form.querySelectorAll(".err:not(#sum)"))e.remove();for(const e of form.querySelectorAll("[aria-invalid]")){e.removeAttribute("aria-invalid");e.removeAttribute("aria-describedby")}$("sum").textContent=""}
+function clear(){for(const e of form.querySelectorAll(".err:not(#sum):not(#codeSays)"))e.remove();for(const e of form.querySelectorAll("[aria-invalid]")){e.removeAttribute("aria-invalid");e.removeAttribute("aria-describedby")}$("sum").textContent=""}
 function mark(l){clear();for(const [k,t] of l){const e=$(k);if(!e||$("err-"+k))continue;const p=el("p","err",t);p.id="err-"+k;(k==="agree"?$("agreeBox"):e.tagName==="FIELDSET"?e:e.parentElement).append(p);if(e.tagName!=="FIELDSET"){e.setAttribute("aria-invalid","true");e.setAttribute("aria-describedby",p.id)}}
   if(!l.length)return;$("sum").textContent=l.length>1?`חסרים או לא תקינים ${l.length} פרטים, הם מסומנים למעלה`:"פרט אחד חסר או לא תקין";const e=$(l[0][0]),f=e?.tagName==="FIELDSET"?e.querySelector("input"):e;f?.focus({preventScroll:true});(e?.closest(".f,.place,#agreeBox")||e)?.scrollIntoView({block:"center"})}
 form.oninput=e=>{show();const t=e.target;if(t.getAttribute("aria-invalid")){t.removeAttribute("aria-invalid");$("err-"+t.id)?.remove()}if(t.name==="how")$("err-how")?.remove();if(!token)keep.set("biz-draft",JSON.stringify(read()))};
 form.onsubmit=async e=>{e.preventDefault();const o=read(),l=check(o);mark(l);if(l.length)return;const b=$("send"),was=b.textContent;b.disabled=true;b.textContent="שולח…";
-  const r=await call(token?{do:"change",token,offer:o}:{do:"send",offer:o,agree:true,web:$("web").value});b.disabled=false;b.textContent=was;
+  const r=await call({...(token?{do:"change",token,offer:o}:{do:"send",offer:o,agree:true,web:$("web").value}),proof:proof?.proof});b.disabled=false;b.textContent=was;
   if(r.ok){if(!token){token=r.token;history.replaceState(null,"","#m="+token);keep.drop("biz-draft");const l=JSON.parse(keep.get("biz-mine")||"[]");keep.set("biz-mine",JSON.stringify([...l,[token,o.title]].slice(-20)));sent()}else await mine("השינויים נשלחו לבדיקה.")}
-  else if(r.error==="field")mark([[$(r.field)?r.field:"places",r.says]]);else $("sum").textContent=r.error==="refused"||r.error==="gone"?"את המבצע הזה כבר אי אפשר לשנות":WRONG[r.error]||WRONG.server};
+  else if(r.error==="field"){if(r.field==="phone"&&!need){need=true;phoneView()}else if(r.field==="phone"){proof=null;keep.drop("biz-proof");if(now)delete now.draft.ok;phoneView()}mark([[$(r.field)?r.field:"places",r.says]])}else $("sum").textContent=r.error==="refused"||r.error==="gone"?"את המבצע הזה כבר אי אפשר לשנות":WRONG[r.error]||WRONG.server};
 const link=()=>location.origin+location.pathname+"#m="+token;
 function personal(box){box.append(el("p","link",link()));const a=el("div","acts"),c=el("button","b wide","העתקת הקישור האישי");c.onclick=async()=>{try{await navigator.clipboard.writeText(link());c.textContent="הועתק"}catch{c.textContent="אפשר לסמן את הקישור ולהעתיק"}setTimeout(()=>c.textContent="העתקת הקישור האישי",2500)};a.append(c);box.append(a);return a}
 function head(t,p){$("top").textContent=t;$("lead").textContent=p;$("lead").hidden=!p}
@@ -155,5 +171,5 @@ async function mine(said){form.hidden=true;const s=$("state");s.hidden=false;s.r
   scrollTo(0,0)}
 function start(){if(token)return mine();let o=null;try{o=JSON.parse(keep.get("biz-draft"))}catch{}fill(o||{from:day()});if(!$("from").value||$("from").value<day())$("from").value=day();$("from").min=$("to").min=day();show();fresh();
   let l=[];try{l=JSON.parse(keep.get("biz-mine")||"[]")}catch{}if(l.length){const s=$("state");s.replaceChildren(el("h2","","מבצעים ששלחת מהמכשיר הזה"));const a=el("div","acts");for(const [k,t] of [...l].reverse().slice(0,5)){const b=el("button","b wide soft",t);b.onclick=()=>{token=k;history.replaceState(null,"","#m="+k);mine()};a.append(b)}s.append(a);s.hidden=false}}
-addEventListener("hashchange",()=>location.reload());start();
+addEventListener("hashchange",()=>location.reload());start();call({do:"need"}).then(r=>{need=!!r.code;phoneView()});
 </script></body></html>

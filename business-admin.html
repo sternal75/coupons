@@ -40,7 +40,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}nav
 .diff,.who{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}h3{margin:0 0 4px;font-size:var(--u);font-weight:800}
 .diff ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}.diff s{color:var(--mut)}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.links .b{flex:1 1 7.5em;min-height:46px}
-.okp{margin:0;color:var(--acc);font-weight:700;font-size:calc(var(--u)*.875)}#sms{margin-top:0}#sms label{font-weight:700;display:block;margin:12px 0 5px}#sms label i{font-style:normal;font-weight:400;color:var(--mut)}#smsForm{display:block;margin-top:8px}#smsForm .b{margin-top:14px}
+.okp{margin:0;color:var(--acc);font-weight:700;font-size:calc(var(--u)*.875)}#sms,#mail{margin-top:0}#sms label,#mail label{font-weight:700;display:block;margin:12px 0 5px}#sms label i{font-style:normal;font-weight:400;color:var(--mut)}#smsForm{display:block;margin-top:8px}#smsForm .b{margin-top:14px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.acts .first{grid-column:1/-1}
 .why{margin-top:14px;display:grid;gap:8px}.why label{font-weight:700}.none{text-align:center;padding:28px 16px}
 #msg:not(:empty){margin:0;text-align:center}form{display:grid;gap:12px}
@@ -49,6 +49,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}nav
 <main><p class="err" id="msg" role="alert"></p><p class="done" id="done" role="status" hidden></p>
 <section id="door" hidden><form id="enter"><h2>כניסה</h2><p class="mut">נכנסים פעם אחת בכל מכשיר, עם מפתח הניהול.</p><input type="text" value="המועדון" autocomplete="username" hidden><input id="key" type="password" autocomplete="current-password" aria-label="מפתח הניהול" dir="ltr"><button class="b wide">כניסה</button></form></section>
 <div id="list" aria-live="polite"></div>
+<section id="mail" hidden><h2>מייל על בקשה חדשה</h2><p id="mailState" style="margin:0"></p>
+<form id="mailForm" style="display:block"><label for="mailTo">כתובת המייל</label><input id="mailTo" type="email" dir="ltr" maxlength="100" autocomplete="email"><p class="err" id="mailErr" role="alert"></p><p class="mut" id="mailOk" role="status" style="margin-top:8px"></p><button class="b wide soft" style="margin-top:12px">שמירה ושליחת מייל ניסיון</button></form></section>
 <section id="sms" hidden><h2>קוד אימות ב-SMS</h2><p id="smsState" style="margin:0"></p><button type="button" class="b wide soft" id="smsOpen" style="margin-top:12px"></button>
 <form id="smsForm" hidden><p class="mut">הפרטים מהחשבון ב-SMS4FREE. הם נשמרים רק בשרת, ולא מוצגים שוב.</p>
 <label for="smsUser">מספר הנייד שאיתו נרשמת</label><input id="smsUser" type="tel" dir="ltr" autocomplete="off">
@@ -85,8 +87,8 @@ const NAMES={shop:"שם העסק",kind:"סוג",places:"כתובת",title:"מה 
 const write=(k,v)=>v==null||v===""?"":k==="places"?v.map(p=>p.street+", "+p.town).join(" · "):k==="how"?HOW[v]:k==="from"||k==="to"?dmy(v):k==="value"||k==="price"?"₪"+nis(v):k==="percent"?v+"%":v;
 const tell=t=>{$("msg").textContent=t||"";$("done").hidden=true},DONE={approve:"אושר. המבצע ייכנס לאפליקציה בפרסום הבא",return:"הוחזר לתיקון. אפשר לשלוח לעסק הודעה מהכרטיס שלו",refuse:"נדחה. אפשר לשלוח לעסק הודעה מהכרטיס שלו",down:"המבצע יירד מהאפליקציה בפרסום הבא"};
 async function load(){tell("");const r=await call({do:"list",admin:key});
-  if(r.error){if(r.error==="key"){store.drop();$("door").hidden=false;$("tabs").hidden=$("sms").hidden=true;$("list").replaceChildren();if(key)tell("המפתח לא נכון");key="";return}tell(WRONG[r.error]||WRONG.server);return}
-  store.set(key);$("door").hidden=true;rows=r.rows;today=r.today;draw();smsView(r.sms)}
+  if(r.error){if(r.error==="key"){store.drop();$("door").hidden=false;$("tabs").hidden=$("sms").hidden=$("mail").hidden=true;$("list").replaceChildren();if(key)tell("המפתח לא נכון");key="";return}tell(WRONG[r.error]||WRONG.server);return}
+  store.set(key);$("door").hidden=true;rows=r.rows;today=r.today;draw();smsView(r.sms);mailView(r.mail)}
 function draw(){$("tabs").hidden=false;$("tabs").replaceChildren(...Object.entries(TABS).map(([k,[t,f]])=>{const n=rows.filter(f).length,b=el("button","",n?`${t} (${n})`:t);b.type="button";b.setAttribute("aria-pressed",k===tab);b.onclick=()=>{tab=k;draw()};return b}));
   const l=rows.filter(TABS[tab][1]);if(tab==="wait")l.reverse();
   $("list").replaceChildren(...l.map(card));if(!l.length){const s=el("section","none");s.append(el("p","",tab==="wait"?"אין מבצעים שממתינים לאישור":tab==="on"?"אין עדיין מבצעים מאושרים":"אין כאן כלום"));$("list").append(s)}}
@@ -110,6 +112,8 @@ function why(s,r,what){s.querySelector(".why")?.remove();const f=el("form","why"
   f.append(l,t,el("p","mut","העסק יראה את זה בקישור האישי שלו."),e,b);f.onsubmit=x=>{x.preventDefault();if(what!=="down"&&t.value.trim().length<3){e.textContent="צריך לכתוב כמה מילים";e.hidden=false;t.focus();return}send(r,what,t.value.trim(),b)};s.append(f);t.focus()}
 async function send(r,what,says,b){b.disabled=true;const q=await call({do:what,admin:key,id:r.id,version:r.version,says});b.disabled=false;
   if(q.ok){if(what==="return"||what==="refuse")tab="rest";await load();$("done").textContent=DONE[what];$("done").hidden=false;scrollTo(0,0);return}if(q.error==="changed"){await load();tell("המבצע השתנה בינתיים, והמסך עודכן. כדאי להסתכל שוב לפני שמאשרים");scrollTo(0,0);return}tell(q.says||WRONG[q.error]||WRONG.server);scrollTo(0,0)}
+function mailView(m){$("mail").hidden=false;$("mailState").textContent=m?`פועל. המיילים נשלחים אל ${m}`:"כבוי. אפשר לקבל מייל בכל פעם שעסק שולח מבצע.";if(document.activeElement!==$("mailTo"))$("mailTo").value=m||""}
+$("mailForm").onsubmit=async e=>{e.preventDefault();const b=$("mailForm").querySelector(".b"),to=$("mailTo").value.trim();$("mailErr").textContent=$("mailOk").textContent="";b.disabled=true;const r=await call({do:"mail",admin:key,to});b.disabled=false;if(!r.ok){$("mailErr").textContent=r.says||WRONG[r.error]||WRONG.server;return}mailView(to);$("mailOk").textContent=to?"נשלח מייל ניסיון. אם הוא לא הגיע תוך כמה דקות, כדאי לחפש בספאם.":"לא יישלחו מיילים."};
 function smsView(s){$("sms").hidden=false;$("smsState").textContent=!s?"כבוי. עסקים שולחים מבצע בלי לאמת את הטלפון.":s.left===null?"פועל, אבל השירות לא ענה עכשיו. ייתכן שקודים לא נשלחים.":`פועל. נשארו ${s.left} הודעות. השולח: ${s.sender}.`+(s.left<10?" כדאי לקנות חבילה.":"")+(s.last?` השליחה האחרונה שנכשלה: ${s.last}`:"");$("smsOpen").textContent=s?"שינוי הפרטים":"הפעלה";$("smsOff").hidden=!s}
 $("smsOpen").onclick=()=>{$("smsForm").hidden=!$("smsForm").hidden;if(!$("smsForm").hidden)$("smsUser").focus()};
 $("smsForm").onsubmit=async e=>{e.preventDefault();const b=e.submitter||$("smsForm").querySelector(".b");$("smsErr").textContent="";b.disabled=true;const r=await call({do:"sms",admin:key,user:$("smsUser").value,pass:$("smsPass").value,key:$("smsKey").value,sender:$("smsSender").value});b.disabled=false;if(!r.ok){$("smsErr").textContent=r.says||WRONG[r.error]||WRONG.server;return}$("smsForm").reset();$("smsForm").hidden=true;load()};
